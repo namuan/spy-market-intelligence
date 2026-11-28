@@ -1408,3 +1408,62 @@ The system must be maintainable, reproducible and capable of being evaluated obj
 
 **Final principle:** The platform's purpose is not to generate a confident trading signal every day. Its purpose is to measure market conditions accurately, quantify uncertainty and identify when the evidence is strong enough to support a change in SPY exposure.
 
+---
+
+# 21. Daily Report Gap-Closure Plan
+
+## Objective
+
+Update the generated daily HTML report so it directly answers the report questions in Section 1.3, using available, validated data and clearly labeling proxies, unavailable inputs and heuristic conclusions. Do not present missing data as neutral evidence or make unsupported market claims.
+
+## 21.1 Trend Strength and Direction
+
+- Add a plain-language trend assessment that distinguishes trend direction from whether it is strengthening, weakening or mixed.
+- Base direction on SPY price and trend measures already calculated, including 20- and 60-session returns and price relative to moving averages.
+- Define and document the comparison windows and thresholds before implementation; ensure the report does not imply that a short-term move alone confirms a trend reversal.
+- Display the inputs behind the assessment and show an unavailable state if required inputs are missing.
+
+## 21.2 Breadth and Rally Participation
+
+- Add an explicit broad-versus-narrow participation summary using the existing RSP/SPY relative-strength proxy.
+- Label RSP/SPY as an equal-weight-versus-cap-weight proxy, not full-market breadth.
+- Add constituent-level breadth measures, such as the percentage of securities above moving averages, only when a reliable point-in-time source is selected and validated.
+- Until constituent-level data is available, state that true market breadth coverage is unavailable rather than overstate the proxy.
+
+## 21.3 Credit, Volatility and Treasury Interpretation
+
+- Add concise plain-language summaries for the current credit, volatility and Treasury-curve signals alongside their raw readings and changes over relevant periods.
+- For credit, use validated LQD/IEF measures and distinguish relative-price movement from a directly observed credit spread.
+- For volatility, show spot VIX and available historical percentile/change measures; do not describe VIX as a futures term structure.
+- For Treasury conditions, show the 10y–3m curve level and changes with an explicit curve-regime interpretation.
+- Identify missing optional inputs and their effect on coverage; do not substitute a neutral value without disclosure.
+
+## 21.4 Change Since Previous Session
+
+- Compare the current report snapshot with the previous available trading-session snapshot, not merely the previous calendar day.
+- Summarize meaningful changes in regime, decision, composite score, SPY close, breadth proxy, credit, volatility and Treasury conditions.
+- Define thresholds for what qualifies as a meaningful change and include the before/after values for each item called out.
+- Handle first-run, skipped-run and stale-history cases explicitly; do not compare against an older session as though it were yesterday.
+- Retain enough dated input snapshots to support reliable comparisons and regenerate the same report deterministically.
+
+## 21.5 Outlook Change Conditions
+
+- Add a "What would change the outlook" section tied to explicit, testable model rules.
+- Show the applicable score thresholds for BUY BIAS, HOLD and REDUCE RISK, plus the indicator conditions that can move the score across those thresholds.
+- Explain which inputs currently have the most influence and show their current values and thresholds where defined.
+- Do not invent independent trigger rules that are absent from the scoring model; if no defensible threshold exists for an indicator, state that rather than imply one.
+
+## 21.6 Sector Rotation Coverage
+
+- Replace the current neutral Sector rotation placeholder with an implemented, reproducible sector-relative-strength measure before describing sector rotation as analyzed.
+- Select a documented sector ETF universe, ensure aligned timestamps and point-in-time availability, define the lookback and scoring method, and test missing/survivorship-related coverage limitations.
+- Until this work is complete, mark the category as not implemented, exclude it from claims of sector analysis and disclose its treatment in the composite score.
+
+## 21.7 Validation and Acceptance Criteria
+
+- Add unit tests for trend-state interpretation, broad/narrow proxy wording, credit/volatility/Treasury summaries, previous-session comparisons, outlook triggers and missing-data states.
+- Test first report, missing prior snapshot, skipped sessions, incomplete optional data and unchanged conditions.
+- Verify generated HTML escapes provider text and remains usable on mobile and desktop.
+- Confirm the report does not call descriptive historical frequencies calibrated probabilities.
+- Acceptance gate: every new summary is traceable to displayed inputs and documented rules; unsupported inputs are explicitly unavailable; all report sections render correctly for both complete and incomplete data.
+

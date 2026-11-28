@@ -56,7 +56,9 @@ def calculate_indicators(close: pd.DataFrame, spy_ohlc: pd.DataFrame) -> pd.Data
         result["treasury_10y_change_20d"] = close["^TNX"].diff(20) / 10
     if "^IRX" in close:
         result["treasury_3m_pct"] = close["^IRX"] / 10
-        result["curve_10y_3m_pct"] = result.get("treasury_10y_pct") - result["treasury_3m_pct"]
+    if "treasury_10y_pct" in result and "treasury_3m_pct" in result:
+        result["curve_10y_3m_pct"] = result["treasury_10y_pct"] - result["treasury_3m_pct"]
+        result["curve_10y_3m_change_20d"] = result["curve_10y_3m_pct"].diff(20)
     result["trend_state"] = np.where(result["return_20d"] >= 0, "positive", "negative")
     return result
 

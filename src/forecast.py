@@ -20,7 +20,7 @@ SCORE_FORMULAS = {
     "Credit conditions": "clip(20-session LQD/IEF ratio return × 1,500, -100, +100)",
     "Volatility": "clip(30 − spot VIX × 1.5, -100, +100)",
     "Treasury curve": "clip(−(10y − 3m yield, percentage points) × 12, -100, +100)",
-    "Sector rotation": "0; neutral placeholder, not implemented",
+    "Sector rotation": "Not implemented; excluded from the composite score",
 }
 
 
@@ -30,7 +30,7 @@ def category_scores(row: pd.Series) -> dict[str, float]:
     credit = _bounded((row.get("credit_return_20d", 0) or 0) * 1500)
     volatility = _bounded(30 - (row.get("vix", 20) or 20) * 1.5)
     macro = _bounded(-(row.get("curve_10y_3m_pct", 0) or 0) * 12)
-    sector = 0.0
+    sector = float("nan")
     return {
         "Price and momentum": momentum,
         "Breadth proxy": breadth,
@@ -72,24 +72,26 @@ def score_breakdown(row: pd.Series) -> list[dict]:
         "Credit conditions": "20-session LQD/IEF ratio return",
         "Volatility": "Spot VIX level",
         "Treasury curve": "10y−3m curve, percentage points",
-        "Sector rotation": "Not implemented",
+        "Sector rotation": "Not implemented; excluded from composite"
     }
     details = []
     for name, score in scores.items():
         raw_value = raw_inputs[name]
-        input_value = "Neutral placeholder" if raw_value is None else (
+        input_value = "Not implemented; excluded from composite" if raw_value is None else (
             f"{raw_value:.2%}" if name in {"Price and momentum", "Breadth proxy", "Credit conditions"}
             else f"{raw_value:.2f}"
         )
         weight = SCORE_WEIGHTS[name]
-        contribution = weight * score / available_weight
+        included = np.isfinite(score) and available_weight > 0
+        effective_weight = weight / available_weight if included else 0.0
+        contribution = effective_weight * score if included else 0.0
         details.append(
             {
                 "Category": name,
                 "Input": f"{input_labels[name]}: {input_value}",
                 "Scoring rule": SCORE_FORMULAS[name],
-                "Category score": score,
-                "Weight": weight,
+                "Category score": float(score) if included else None,
+                "Weight": effective_weight,
                 "Composite contribution": contribution,
             }
         )
