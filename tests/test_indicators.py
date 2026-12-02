@@ -5,7 +5,7 @@ from pathlib import Path
 from src.daily_report import _breadth_summary, _changes_section, _daily_snapshot, _history_table, _market_conditions_cards, _outlook_conditions, _trend_assessment, render_daily_report, render_index
 from src.forecast import composite_score, forecast, score_breakdown
 from src.indicators import calculate_indicators, forward_outcomes
-from src.storage import load_market_data, save_market_data
+from src.storage import load_market_data, save_forecast, save_market_data
 
 
 def sample_data(size=400):
@@ -52,6 +52,13 @@ def test_sector_rotation_placeholder_is_excluded_from_composite():
     assert "Not implemented; excluded from composite" in sector["Input"]
     assert np.isclose(sum(item["Weight"] for item in included), 1.0)
     assert "excluded from the composite score" in sector["Scoring rule"]
+
+
+def test_forecast_with_unimplemented_category_persists_as_strict_json(tmp_path):
+    close, ohlc = sample_data(700)
+    result = forecast(calculate_indicators(close, ohlc))
+
+    save_forecast("2021-11-02", 150.0, result, tmp_path / "forecast.sqlite3")
 
 
 def test_composite_score_is_bounded_and_weighted():

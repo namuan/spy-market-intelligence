@@ -24,13 +24,13 @@ SCORE_FORMULAS = {
 }
 
 
-def category_scores(row: pd.Series) -> dict[str, float]:
+def category_scores(row: pd.Series) -> dict[str, float | None]:
     momentum = _bounded((row.get("return_20d", 0) or 0) * 700)
     breadth = _bounded((row.get("rsp_spy_return_20d", 0) or 0) * 1500)
     credit = _bounded((row.get("credit_return_20d", 0) or 0) * 1500)
     volatility = _bounded(30 - (row.get("vix", 20) or 20) * 1.5)
     macro = _bounded(-(row.get("curve_10y_3m_pct", 0) or 0) * 12)
-    sector = float("nan")
+    sector = None
     return {
         "Price and momentum": momentum,
         "Breadth proxy": breadth,
@@ -48,7 +48,7 @@ def _bounded(value: float) -> float:
 
 
 def composite_score(scores: dict[str, float]) -> float:
-    available = {name: score for name, score in scores.items() if name in SCORE_WEIGHTS and np.isfinite(score)}
+    available = {name: score for name, score in scores.items() if name in SCORE_WEIGHTS and score is not None and np.isfinite(score)}
     if len(available) < 3:
         return float("nan")
     denominator = sum(SCORE_WEIGHTS[name] for name in available)
@@ -57,7 +57,7 @@ def composite_score(scores: dict[str, float]) -> float:
 
 def score_breakdown(row: pd.Series) -> list[dict]:
     scores = category_scores(row)
-    available_weight = sum(SCORE_WEIGHTS[name] for name, score in scores.items() if np.isfinite(score))
+    available_weight = sum(SCORE_WEIGHTS[name] for name, score in scores.items() if score is not None and np.isfinite(score))
     raw_inputs = {
         "Price and momentum": row.get("return_20d"),
         "Breadth proxy": row.get("rsp_spy_return_20d"),
@@ -82,7 +82,7 @@ def score_breakdown(row: pd.Series) -> list[dict]:
             else f"{raw_value:.2f}"
         )
         weight = SCORE_WEIGHTS[name]
-        included = np.isfinite(score) and available_weight > 0
+        included = score is not None and np.isfinite(score) and available_weight > 0
         effective_weight = weight / available_weight if included else 0.0
         contribution = effective_weight * score if included else 0.0
         details.append(

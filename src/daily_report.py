@@ -335,7 +335,7 @@ def _score_charts(score_history: pd.DataFrame) -> str:
             history = score_history
         scored_history = [category_scores(row) for _, row in history.iterrows()]
         daily_scores = pd.Series(
-            [scores[category] for scores in scored_history],
+            pd.to_numeric([scores[category] for scores in scored_history], errors="coerce"),
             index=history.index,
             name=category,
         )
