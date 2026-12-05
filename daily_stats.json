@@ -81,18 +81,18 @@
   },
   {
     "date": "2026-12-04",
-    "spy_close": null,
+    "spy_close": 728.0800170898438,
     "regime": "Neutral",
     "decision": "HOLD",
-    "score": -0.13500022888183594,
-    "positive_probability": 0.649296790479625,
-    "median_return": 0.012155228198203583,
-    "p10_return": -0.03949940707854249,
-    "p90_return": 0.04650008339606959,
-    "decline_5pct_probability": 0.13162639740353407,
-    "breadth_proxy_return_20d": null,
-    "credit_return_20d": null,
-    "vix": 20.540000915527344,
-    "curve_10y_3m_pct": null
+    "score": 8.536921249058759,
+    "positive_probability": 0.6550665301944729,
+    "median_return": 0.017957238945285114,
+    "p10_return": -0.05418816169332763,
+    "p90_return": 0.0707151770122505,
+    "decline_5pct_probability": 0.2296144660525418,
+    "breadth_proxy_return_20d": 0.027338171391802835,
+    "credit_return_20d": -0.0016905543173114657,
+    "vix": 21.670000076293945,
+    "curve_10y_3m_pct": 0.08040003776550297
   }
 ]
