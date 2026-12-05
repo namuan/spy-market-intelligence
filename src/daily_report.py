@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import html
 import json
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -9,9 +11,8 @@ import plotly.graph_objects as go
 from plotly.io import to_html
 
 from src.forecast import category_scores, score_breakdown
-from src.indicators import calculate_indicators
-from src.pipeline import run_daily_update
-from src.storage import load_market_data
+from src.market_session import ReportNotReady, completed_report_session
+from src.pipeline import run_daily_update_with_indicators
 
 
 def _pct(value: float | None) -> str:
@@ -552,16 +553,10 @@ def render_index(report_files: list[Path]) -> str:
 <body><main><p class="note">SPY Market Intelligence · Automated daily archive</p><h1>Daily market reports</h1><section class="panel">{summary}<ul>{links}</ul></section><p class="note">Reports contain experimental, unvalidated analysis for informational purposes only. They are not investment advice. Data may be delayed or revised; see each report for methodology and limitations.</p></main></body></html>"""
 
 
-def publish_report(site_dir: Path = Path("site")) -> Path:
-    forecast_result = run_daily_update()
-    prices, metadata = load_market_data()
-    ohlc = pd.DataFrame(index=prices.index)
-    for field in ("Open", "High", "Low", "Close", "Volume"):
-        column = f"SPY_{field}"
-        if column in prices:
-            ohlc[field] = prices[column]
-    indicators = calculate_indicators(prices, ohlc)
-    report_date = metadata["latest_observation"]
+def publish_report(site_dir: Path = Path("site"), *, now: datetime | None = None) -> Path:
+    session = completed_report_session(now if now is not None else datetime.now(timezone.utc))
+    forecast_result, indicators = run_daily_update_with_indicators(session)
+    report_date = session.date().isoformat()
     report_dir = site_dir / "reports"
     report_dir.mkdir(parents=True, exist_ok=True)
     report_path = report_dir / f"{report_date}.html"
@@ -573,7 +568,7 @@ def publish_report(site_dir: Path = Path("site")) -> Path:
     history = sorted(history, key=lambda item: item["date"])[-7:]
     history_path.write_text(json.dumps(history, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     report_path.write_text(
-        render_daily_report(report_date, forecast_result, indicators.iloc[-1], metadata["source"], indicators, history),
+        render_daily_report(report_date, forecast_result, indicators.iloc[-1], forecast_result["source"], indicators, history),
         encoding="utf-8",
     )
     index_path = site_dir / "index.html"
@@ -581,5 +576,20 @@ def publish_report(site_dir: Path = Path("site")) -> Path:
     return report_path
 
 
+def main() -> None:
+    try:
+        report_path = publish_report()
+    except ReportNotReady as error:
+        print(f"Skipping report: {error}. The published archive is unchanged.")
+        report_path = None
+    else:
+        print(report_path)
+
+    if output_path := os.environ.get("GITHUB_OUTPUT"):
+        generated = "true" if report_path is not None else "false"
+        with Path(output_path).open("a", encoding="utf-8") as output:
+            output.write(f"generated={generated}\n")
+
+
 if __name__ == "__main__":
-    print(publish_report())
+    main()

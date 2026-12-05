@@ -8,6 +8,10 @@ import yfinance as yf
 TICKERS = ["SPY", "^VIX", "LQD", "IEF", "RSP", "^TNX", "^IRX"]
 
 
+class MarketDataUnavailable(RuntimeError):
+    """The provider returned no usable market data."""
+
+
 def fetch_market_data(period: str = "max") -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     downloaded = yf.download(
         TICKERS,
@@ -18,7 +22,7 @@ def fetch_market_data(period: str = "max") -> tuple[pd.DataFrame, pd.DataFrame, 
         threads=True,
     )
     if downloaded.empty:
-        raise RuntimeError("The market-data provider returned no observations")
+        raise MarketDataUnavailable("The market-data provider returned no observations")
     pieces = {}
     for ticker in TICKERS:
         try:
@@ -28,7 +32,7 @@ def fetch_market_data(period: str = "max") -> tuple[pd.DataFrame, pd.DataFrame, 
         if "Close" in frame:
             pieces[ticker] = frame
     if "SPY" not in pieces:
-        raise RuntimeError("SPY data is unavailable")
+        raise MarketDataUnavailable("SPY data is unavailable")
     close = pd.DataFrame({ticker: frame["Close"] for ticker, frame in pieces.items()})
     close.index = pd.to_datetime(close.index).tz_localize(None).normalize()
     close = close[~close.index.duplicated(keep="last")].sort_index()

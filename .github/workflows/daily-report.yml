@@ -38,9 +38,11 @@ jobs:
           fi
 
       - name: Generate daily report and archive index
+        id: report
         run: uv run python -m src.daily_report
 
       - name: Publish GitHub Pages site
+        if: steps.report.outputs.generated == 'true'
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
