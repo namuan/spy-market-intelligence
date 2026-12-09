@@ -553,13 +553,19 @@ def render_index(report_files: list[Path]) -> str:
 <body><main><p class="note">SPY Market Intelligence · Automated daily archive</p><h1>Daily market reports</h1><section class="panel">{summary}<ul>{links}</ul></section><p class="note">Reports contain experimental, unvalidated analysis for informational purposes only. They are not investment advice. Data may be delayed or revised; see each report for methodology and limitations.</p></main></body></html>"""
 
 
-def publish_report(site_dir: Path = Path("site"), *, now: datetime | None = None) -> Path:
-    session = completed_report_session(now if now is not None else datetime.now(timezone.utc))
-    forecast_result, indicators = run_daily_update_with_indicators(session)
+def publish_report(
+    site_dir: Path = Path("site"), *, now: datetime | None = None, scheduled: bool = False
+) -> Path:
+    session = completed_report_session(
+        now if now is not None else datetime.now(timezone.utc), latest_completed=scheduled
+    )
     report_date = session.date().isoformat()
     report_dir = site_dir / "reports"
-    report_dir.mkdir(parents=True, exist_ok=True)
     report_path = report_dir / f"{report_date}.html"
+    if scheduled and report_path.is_file():
+        raise ReportNotReady(f"The {report_date} report is already published")
+    forecast_result, indicators = run_daily_update_with_indicators(session)
+    report_dir.mkdir(parents=True, exist_ok=True)
     history_path = site_dir / "daily_stats.json"
     history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else []
     snapshot = _daily_snapshot(report_date, indicators.iloc[-1], forecast_result)
@@ -578,7 +584,7 @@ def publish_report(site_dir: Path = Path("site"), *, now: datetime | None = None
 
 def main() -> None:
     try:
-        report_path = publish_report()
+        report_path = publish_report(scheduled=os.environ.get("GITHUB_EVENT_NAME") == "schedule")
     except ReportNotReady as error:
         print(f"Skipping report: {error}. The published archive is unchanged.")
         report_path = None
