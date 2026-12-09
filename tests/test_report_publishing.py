@@ -69,7 +69,8 @@ def test_market_close_uses_exchange_calendar_and_new_york_date(now, session):
 
 
 @pytest.mark.parametrize("bad_close", [None, np.nan, np.inf, -np.inf])
-def test_missing_or_nonfinite_current_close_does_not_publish_stale_price(archive, monkeypatch, bad_close):
+@pytest.mark.parametrize("scheduled", [False, True])
+def test_missing_or_nonfinite_current_close_does_not_publish_stale_price(archive, monkeypatch, bad_close, scheduled):
     before = contents(archive)
     close = pd.DataFrame({"SPY": [150.0], "^VIX": [16.0]}, index=pd.to_datetime(["2026-12-03"]))
     if bad_close is not None:
@@ -77,7 +78,9 @@ def test_missing_or_nonfinite_current_close_does_not_publish_stale_price(archive
     monkeypatch.setattr(pipeline, "fetch_market_data", lambda: (close, close.copy(), {}))
 
     with pytest.raises(ReportNotReady, match="No finite SPY close"):
-        daily_report.publish_report(archive, now=utc("2026-12-04T22:30:00"))
+        daily_report.publish_report(
+            archive, now=utc("2026-12-05T07:00:00" if scheduled else "2026-12-04T22:30:00"), scheduled=scheduled
+        )
     assert contents(archive) == before
     assert not DB_PATH.exists()
 
@@ -94,7 +97,8 @@ def test_empty_provider_data_preserves_archive(archive, monkeypatch):
     assert contents(archive) == before
 
 
-def test_valid_close_drives_forecast_archive_and_index_not_newer_provider_row(archive, monkeypatch):
+@pytest.mark.parametrize("scheduled", [False, True])
+def test_valid_close_drives_forecast_archive_and_index_not_newer_provider_row(archive, monkeypatch, scheduled):
     dates = xcals.get_calendar("XNYS").sessions_in_range("2023-01-01", "2026-12-04")
     price = pd.Series(np.linspace(100.0, 153.0, len(dates)), index=dates)
     close = pd.DataFrame({"SPY": price, "^VIX": 16.0}, index=dates)
@@ -104,7 +108,9 @@ def test_valid_close_drives_forecast_archive_and_index_not_newer_provider_row(ar
         "source": "Fixture", "latest_observation": "2026-12-07", "missing_series": [],
     }))
 
-    report_path = daily_report.publish_report(archive, now=utc("2026-12-04T22:30:00"))
+    report_path = daily_report.publish_report(
+        archive, now=utc("2026-12-05T07:00:00" if scheduled else "2026-12-04T22:30:00"), scheduled=scheduled
+    )
     assert report_path == archive / "reports" / "2026-12-04.html"
     assert "$153.00" in report_path.read_text()
     assert "$nan" not in report_path.read_text()
@@ -117,11 +123,18 @@ def test_valid_close_drives_forecast_archive_and_index_not_newer_provider_row(ar
 
 
 @pytest.mark.parametrize("generated", [True, False])
-def test_entrypoint_signals_actions_to_deploy_only_a_generated_report(tmp_path, monkeypatch, capsys, generated):
+@pytest.mark.parametrize("event", ["schedule", "workflow_dispatch", None])
+def test_entrypoint_signals_actions_to_deploy_only_a_generated_report(tmp_path, monkeypatch, capsys, generated, event):
     output_path = tmp_path / "github-output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output_path))
 
-    def publish():
+    if event is None:
+        monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
+    else:
+        monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+
+    def publish(*, scheduled):
+        assert scheduled is (event == "schedule")
         if generated:
             return Path("site/reports/2026-12-04.html")
         raise ReportNotReady("SPY close is missing")
@@ -130,3 +143,45 @@ def test_entrypoint_signals_actions_to_deploy_only_a_generated_report(tmp_path, 
     daily_report.main()
     assert output_path.read_text() == f"generated={str(generated).lower()}\n"
     assert ("Skipping report" in capsys.readouterr().out) is not generated
+
+
+@pytest.mark.parametrize(
+    ("now", "session"),
+    [
+        ("2026-12-08T07:48:00", "2026-12-07"),  # Delayed Monday run
+        ("2026-12-09T06:55:00", "2026-12-08"),  # Delayed Tuesday run
+        ("2026-12-09T22:30:00", "2026-12-09"),  # Normal post-close run
+        ("2026-12-06T22:30:00", "2026-12-04"),  # Weekend
+        ("2026-11-26T22:30:00", "2026-11-25"),  # Thanksgiving
+        ("2026-11-27T17:59:59", "2026-11-25"),  # Just before early close
+        ("2026-11-27T18:00:00", "2026-11-27"),  # At early close
+    ],
+)
+def test_scheduled_runs_target_the_latest_completed_exchange_session(now, session):
+    assert completed_report_session(utc(now), latest_completed=True) == pd.Timestamp(session)
+
+
+def test_duplicate_scheduled_run_leaves_archive_and_forecasts_untouched(archive, monkeypatch):
+    before = contents(archive)
+
+    def unexpected_fetch():
+        pytest.fail("A scheduled duplicate must not fetch market data")
+
+    monkeypatch.setattr(pipeline, "fetch_market_data", unexpected_fetch)
+    with pytest.raises(ReportNotReady, match="2026-12-03 report is already published"):
+        daily_report.publish_report(archive, now=utc("2026-12-04T07:00:00"), scheduled=True)
+    assert contents(archive) == before
+    assert not DB_PATH.exists()
+
+
+def test_manual_post_close_run_may_regenerate_existing_report(archive, monkeypatch):
+    requested = []
+
+    def record_session(session):
+        requested.append(session)
+        raise ReportNotReady("Stopped after selecting the session")
+
+    monkeypatch.setattr(daily_report, "run_daily_update_with_indicators", record_session)
+    with pytest.raises(ReportNotReady, match="Stopped after selecting the session"):
+        daily_report.publish_report(archive, now=utc("2026-12-03T22:30:00"))
+    assert requested == [pd.Timestamp("2026-12-03")]

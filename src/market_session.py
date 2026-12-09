@@ -12,13 +12,18 @@ class ReportNotReady(RuntimeError):
     """An expected condition that should not replace the published report."""
 
 
-def completed_report_session(now: datetime) -> pd.Timestamp:
+def completed_report_session(now: datetime, *, latest_completed: bool = False) -> pd.Timestamp:
     if now.utcoffset() is None:
         raise ValueError("Report time must be timezone-aware")
     session = pd.Timestamp(now.astimezone(ZoneInfo("America/New_York")).date())
     # NYSE's core equities calendar supplies the holidays and early closes
     # used by the regular NYSE Arca session for SPY.
     calendar = xcals.get_calendar("XNYS")
+    if latest_completed:
+        session = calendar.date_to_session(session, direction="previous")
+        if pd.Timestamp(now) < calendar.session_close(session):
+            session = calendar.previous_session(session)
+        return session
     if not calendar.is_session(session):
         raise ReportNotReady(f"{session.date()} is not a US equity trading session")
     close_time = calendar.session_close(session)
