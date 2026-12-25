@@ -1,21 +1,5 @@
 [
   {
-    "date": "2026-12-09",
-    "spy_close": 724.6900024414062,
-    "regime": "Neutral",
-    "decision": "HOLD",
-    "score": 1.2166166620676082,
-    "positive_probability": 0.6541609822646658,
-    "median_return": 0.017989393062197268,
-    "p10_return": -0.0541840459341762,
-    "p90_return": 0.07070965805769334,
-    "decline_5pct_probability": 0.2305593451568895,
-    "breadth_proxy_return_20d": 0.022631565375123674,
-    "credit_return_20d": -0.004995460117108053,
-    "vix": 21.31999969482422,
-    "curve_10y_3m_pct": 0.0693999767303467
-  },
-  {
     "date": "2026-12-10",
     "spy_close": 703.5,
     "regime": "Neutral",
@@ -110,5 +94,21 @@
     "credit_return_20d": 0.004100478898219739,
     "vix": 15.680000305175781,
     "curve_10y_3m_pct": 0.06929998397827147
+  },
+  {
+    "date": "2026-12-24",
+    "spy_close": 740.22998046875,
+    "regime": "Neutral",
+    "decision": "HOLD",
+    "score": 0.19333776801608094,
+    "positive_probability": 0.6496757925072046,
+    "median_return": 0.012136804813469348,
+    "p10_return": -0.039512743468605456,
+    "p90_return": 0.046491023358861565,
+    "decline_5pct_probability": 0.131664265129683,
+    "breadth_proxy_return_20d": -0.021824279380960543,
+    "credit_return_20d": 0.0041851895277331685,
+    "vix": 14.819999694824219,
+    "curve_10y_3m_pct": 0.06979999542236326
   }
 ]
